@@ -1,4 +1,3 @@
-
 terraform {
   required_version = ">= 1.3.0"
 
@@ -11,5 +10,6 @@ terraform {
 }
 
 provider "google" {
-  region = var.region
+  project = var.mig_config.project
+  region  = var.mig_config.region
 }

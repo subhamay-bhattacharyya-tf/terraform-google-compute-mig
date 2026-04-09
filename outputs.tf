@@ -1,43 +1,38 @@
 # ============================================================================
-# GCS Bucket Module - Outputs
+# GCP Managed Instance Group Module - Outputs
 # ============================================================================
 
-output "bucket_id" {
-  description = "The ID of the GCS bucket."
-  value       = google_storage_bucket.this.id
+output "mig_id" {
+  description = "Full resource ID of the regional instance group manager."
+  value       = google_compute_region_instance_group_manager.this.id
 }
 
-output "bucket_name" {
-  description = "The name of the GCS bucket."
-  value       = google_storage_bucket.this.name
+output "mig_name" {
+  description = "Name of the Managed Instance Group."
+  value       = google_compute_region_instance_group_manager.this.name
 }
 
-output "bucket_project" {
-  description = "The project ID where the bucket is created."
-  value       = google_storage_bucket.this.project
+output "instance_group" {
+  description = "The instance group URL, used to attach to a load balancer backend service."
+  value       = google_compute_region_instance_group_manager.this.instance_group
 }
 
-output "bucket_location" {
-  description = "The location of the GCS bucket."
-  value       = google_storage_bucket.this.location
+output "region" {
+  description = "GCP region where the MIG is deployed."
+  value       = google_compute_region_instance_group_manager.this.region
 }
 
-output "bucket_url" {
-  description = "The URL of the GCS bucket."
-  value       = google_storage_bucket.this.url
+output "project" {
+  description = "GCP project ID where the MIG is deployed."
+  value       = google_compute_region_instance_group_manager.this.project
 }
 
-output "bucket_self_link" {
-  description = "The self link of the GCS bucket resource."
-  value       = google_storage_bucket.this.self_link
+output "instance_template_id" {
+  description = "Self-link of the active instance template."
+  value       = google_compute_instance_template.this.id
 }
 
-output "bucket_storage_class" {
-  description = "The storage class of the GCS bucket."
-  value       = google_storage_bucket.this.storage_class
-}
-
-output "bucket_force_destroy" {
-  description = "Whether force_destroy is enabled for the GCS bucket."
-  value       = google_storage_bucket.this.force_destroy
+output "autoscaler_id" {
+  description = "Self-link of the regional autoscaler. Null when autoscaling is disabled."
+  value       = var.mig_config.enable_autoscaling ? google_compute_region_autoscaler.this[0].id : null
 }

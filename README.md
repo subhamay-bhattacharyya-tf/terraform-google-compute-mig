@@ -1,60 +1,174 @@
-# Terraform Module for GCS Bucket
+# terraform-google-compute-mig
 
-![Release](https://github.com/subhamay-bhattacharyya-tf/terraform-google-module-template/actions/workflows/ci.yaml/badge.svg)&nbsp;![GCP](https://img.shields.io/badge/GCP-4285F4?logo=googlecloud&logoColor=white)&nbsp;![Commit Activity](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Release Date](https://img.shields.io/github/release-date/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Repo Size](https://img.shields.io/github/repo-size/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![File Count](https://img.shields.io/github/directory-file-count/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Top Language](https://img.shields.io/github/languages/top/subhamay-bhattacharyya-tf/terraform-google-module-template)&nbsp;![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-623CE4?logo=anthropic&logoColor=white)&nbsp;![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/476e6e7583432e960e6de16d5223e6a3/raw/terraform-google-module-template.json?)
+![Release](https://github.com/subhamay-bhattacharyya-tf/terraform-google-compute-mig/actions/workflows/ci.yaml/badge.svg)&nbsp;![GCP](https://img.shields.io/badge/GCP-4285F4?logo=googlecloud&logoColor=white)&nbsp;![Commit Activity](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Release Date](https://img.shields.io/github/release-date/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Repo Size](https://img.shields.io/github/repo-size/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![File Count](https://img.shields.io/github/directory-file-count/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Top Language](https://img.shields.io/github/languages/top/subhamay-bhattacharyya-tf/terraform-google-compute-mig)&nbsp;![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-623CE4?logo=anthropic&logoColor=white)&nbsp;![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/476e6e7583432e960e6de16d5223e6a3/raw/terraform-google-compute-mig.json?)&nbsp;![Terraform Version](https://img.shields.io/badge/terraform-%3E%3D1.3-blue)&nbsp;![Provider Version](https://img.shields.io/badge/google-%3E%3D7.23-blue)
 
-A Terraform module for creating and managing a **Google Cloud Storage (GCS) bucket** on GCP.
+Terraform module for provisioning a production-ready GCP regional Managed Instance Group (MIG).
+
+---
 
 ## Overview
 
-This module provisions a single `google_storage_bucket` resource via the `terraform-google-module-template` module. It accepts a small set of flat input variables and assembles the required `gcs_config` object, enforcing `uniform_bucket_level_access = true` and `public_access_prevention = "enforced"` by default.
+This module creates a regional Managed Instance Group and all tightly coupled resources required to make it production-ready: an instance template, health check, regional autoscaler, and rolling update policy. It provisions everything needed for auto-healing and zero-downtime rolling updates across multiple zones in a single GCP region.
 
-## Requirements
+Firewall rules are out of scope (managed in `terraform-google-vpc`). Load balancer backend service attachment is also out of scope — reference the `instance_group` output in a dedicated load balancer module.
 
-| Requirement | Version |
-|---|---|
-| Terraform | >= 1.3.0 |
-| Google Provider | >= 7.23.0 |
+---
 
 ## Usage
 
 ```hcl
-module "gcs_bucket" {
-  source = "github.com/subhamay-bhattacharyya-tf/terraform-google-module-template"
+module "compute_mig" {
+  source  = "subhamay-bhattacharyya-tf/terraform-google-compute-mig/google"
+  version = "~> 1.0"
 
-  bucket_name = "my-portfolio-bucket"
-  project_id  = "portfolio-site"
-  location    = "US"
-  environment = "prod"
+  mig_config = {
+    project = "my-gcp-project"
+    region  = "us-central1"
+    name    = "app-mig"
+
+    instance_template = {
+      machine_type          = "e2-standard-2"
+      image                 = "projects/debian-cloud/global/images/family/debian-12"
+      network               = "default"
+      service_account_email = "app-sa@my-gcp-project.iam.gserviceaccount.com"
+      tags                  = ["allow-health-check"]
+    }
+
+    min_replicas = 2
+    max_replicas = 10
+
+    health_check = {
+      type         = "http"
+      port         = 8080
+      request_path = "/healthz"
+    }
+
+    labels = { env = "prod", team = "platform" }
+  }
 }
 ```
 
-## Input Variables
+---
+
+## Requirements
+
+| Name      | Version   |
+|-----------|-----------|
+| terraform | >= 1.3.0  |
+| google    | >= 7.23.0 |
+
+**Additional prerequisites:**
+
+- GCP credentials with the following roles: `roles/compute.instanceAdmin.v1`, `roles/iam.serviceAccountUser`
+- An existing VPC network and subnet (firewall rules managed separately in `terraform-google-vpc`)
+- A service account for the MIG instances
+
+---
+
+## Inputs
+
+<!-- AUTO-GENERATED by terraform-docs — do not edit manually -->
 
 | Name | Description | Type | Default | Required |
-|---|---|---|---|---|
-| `bucket_name` | Name of the GCS bucket | `string` | — | yes |
-| `project_id` | GCP project ID | `string` | `"portfolio-site"` | no |
-| `region` | GCP region | `string` | `"us-central1"` | no |
-| `location` | GCS bucket location | `string` | `"US"` | no |
-| `storage_class` | Storage class | `string` | `"STANDARD"` | no |
-| `force_destroy` | Force-destroy bucket on destroy | `bool` | `false` | no |
-| `versioning` | Enable object versioning | `bool` | `false` | no |
-| `labels` | Additional labels | `map(string)` | `{}` | no |
-| `project` | Project label value | `string` | `"portfolio-site"` | no |
-| `environment` | Environment label value | `string` | `"dev"` | no |
+|------|-------------|------|---------|:--------:|
+| mig\_config | Full configuration object for the MIG and all tightly coupled resources | `object({...})` | n/a | **yes** |
+| mig\_config.project | GCP project ID | `string` | n/a | **yes** |
+| mig\_config.region | GCP region for the regional MIG | `string` | n/a | **yes** |
+| mig\_config.name | Base name for all created resources | `string` | n/a | **yes** |
+| mig\_config.enable\_autoscaling | Whether to create a regional autoscaler | `bool` | `true` | no |
+| mig\_config.enable\_auto\_healing | Whether to create a health check and enable auto-healing | `bool` | `true` | no |
+| mig\_config.min\_replicas | Minimum number of instances | `number` | `1` | no |
+| mig\_config.max\_replicas | Maximum number of instances | `number` | `3` | no |
+| mig\_config.instance\_template | VM configuration (machine type, disk, network, service account) | `object({...})` | n/a | **yes** |
+| mig\_config.health\_check | Health check configuration for auto-healing | `object({...})` | `null` | no |
+| mig\_config.autoscaler | Autoscaler policy (CPU target, cooldown) | `object({...})` | see defaults | no |
+| mig\_config.update\_policy | Rolling update policy | `object({...})` | see defaults | no |
+| mig\_config.labels | Labels applied to all created resources | `map(string)` | `{}` | no |
+
+---
 
 ## Outputs
 
+<!-- AUTO-GENERATED by terraform-docs — do not edit manually -->
+
 | Name | Description |
-|---|---|
-| `bucket_id` | The ID of the GCS bucket |
-| `bucket_name` | The name of the GCS bucket |
-| `bucket_project` | The project ID where the bucket is created |
-| `bucket_location` | The location of the GCS bucket |
-| `bucket_url` | The URL of the GCS bucket |
-| `bucket_self_link` | The self link of the GCS bucket resource |
-| `bucket_storage_class` | The storage class of the GCS bucket |
-| `bucket_force_destroy` | Whether force_destroy is enabled |
+|------|-------------|
+| mig\_id | Full resource ID of the regional instance group manager |
+| mig\_name | Name of the Managed Instance Group |
+| instance\_group | The instance group URL (for backend service attachment) |
+| region | GCP region where the MIG is deployed |
+| project | GCP project ID |
+| instance\_template\_id | Self-link of the active instance template |
+| autoscaler\_id | Self-link of the autoscaler (null when autoscaling disabled) |
+
+---
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [google\_compute\_instance\_template.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_instance_template) | resource |
+| [google\_compute\_health\_check.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_health_check) | resource |
+| [google\_compute\_region\_instance\_group\_manager.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_instance_group_manager) | resource |
+| [google\_compute\_region\_autoscaler.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_autoscaler) | resource |
+
+---
+
+## Examples
+
+> Each example is a standalone, runnable Terraform configuration stored in
+> `examples/compute_mig/<name>/` with its own `README.md` and terraform validation.
+
+| Example | Description |
+|---------|-------------|
+| [basic](examples/compute_mig/basic/) | Minimal required fields — autoscaling + auto-healing on |
+| [no-autoscaling](examples/compute_mig/no-autoscaling/) | Fixed-size MIG with autoscaling disabled |
+| [no-auto-healing](examples/compute_mig/no-auto-healing/) | MIG without health check or auto-healing |
+| [http-health-check](examples/compute_mig/http-health-check/) | HTTP health check on custom port/path |
+| [https-health-check](examples/compute_mig/https-health-check/) | HTTPS health check on port 443 |
+| [tcp-health-check](examples/compute_mig/tcp-health-check/) | TCP health check for non-HTTP workloads |
+| [high-cpu-target](examples/compute_mig/high-cpu-target/) | Autoscaler at 80% CPU |
+| [low-cpu-target](examples/compute_mig/low-cpu-target/) | Aggressive scale-out at 50% CPU |
+| [zero-downtime-update](examples/compute_mig/zero-downtime-update/) | Rolling update with no instance disruption |
+| [preemptible-vms](examples/compute_mig/preemptible-vms/) | Cost-optimised Spot instances |
+| [ssd-disk](examples/compute_mig/ssd-disk/) | High-performance SSD boot disk |
+| [with-labels](examples/compute_mig/with-labels/) | Full governance labelling |
+| [complete](examples/compute_mig/complete/) | All features exercised together |
+
+---
+
+## Notes & Caveats
+
+> **Destructive operation:** Destroying this module will delete the MIG,
+> all managed instances, the instance template, health check, and autoscaler.
+> Ensure no load balancer backend services reference this MIG before running
+> `terraform destroy`.
+
+- This module provisions a **regional MIG** only. Zonal MIGs are not supported — use a separate module if needed.
+- Firewall rules are **out of scope** — manage them in `terraform-google-vpc`.
+- Load balancer backend service attachment is **out of scope** — manage it in a dedicated load balancer module, referencing the `instance_group` output.
+- Setting `update_policy.max_unavailable_fixed = 0` with `max_surge_fixed >= 1` ensures zero-downtime rolling updates.
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for full guidelines.
+
+```bash
+# Quick start
+git clone git@github.com:subhamay-bhattacharyya-tf/terraform-google-compute-mig.git
+cd terraform-google-compute-mig
+terraform fmt -recursive
+terraform validate
+```
+
+1. Fork the repository and create a feature branch (`git checkout -b feat/my-feature`)
+2. Run `terraform fmt`, `terraform validate`, and `terraform-docs .`
+3. Add or update tests under `test/` (Terratest)
+4. Open a pull request against `main` with a clear description of changes
+
+---
 
 ## CI / Workload Identity Federation Setup
 
@@ -62,10 +176,10 @@ The Terratest job authenticates to GCP via [Workload Identity Federation](https:
 
 ```bash
 gcloud iam service-accounts add-iam-policy-binding \
-    "sa-17-cloud-storage@prj-17-cloud-storage-16748.iam.gserviceaccount.com" \
-    --project="prj-17-cloud-storage-16748" \
+    "<service-account-email>" \
+    --project="prj-07-cloud-load-balanc-16748" \
     --role="roles/iam.workloadIdentityUser" \
-    --member="principalSet://iam.googleapis.com/projects/578842011545/locations/global/workloadIdentityPools/github-actions/attribute.repository/subhamay-bhattacharyya-tf/terraform-google-module-template"
+    --member="principalSet://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/<pool-name>/attribute.repository/subhamay-bhattacharyya-tf/terraform-google-compute-mig"
 ```
 
 The three repository variables required by the CI workflow are:
@@ -76,6 +190,8 @@ The three repository variables required by the CI workflow are:
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full WIF provider resource name |
 | `GCP_SERVICE_ACCOUNT` | Service account email to impersonate |
 
+---
+
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+MIT © 2026 Your Organization — see [LICENSE](./LICENSE) for full terms.
